@@ -1,6 +1,6 @@
 # Plan: keep every part of a multi-part Bitters / Supras magnet in `magnet_setup()`
 
-**Status (2026-11-25): ✅ done, not committed.**
+**Status (2026-11-25): ✅ done, committed `f1cf3d7`.**
 
 Found by `magnetdb-duckdb-demo/to_duckdb/plans/PLAN_setup_simulation.md`
 (step 6). Follows [PLAN_fix_json_templates.md](PLAN_fix_json_templates.md)
@@ -137,4 +137,4 @@ test then also checks the Bitters parts) and step 7.
    | `--magnet M9Bitters-newBi08` | 6 / 6 / 0 (was 3 / 3) | `M9_newBi08`, `M9Be` | `Conductor_M9_newBi08`, `Conductor_M9Be` |
    | assembly `M9_A230801_00` | 286 / 286 / 14 (was 283) | `M9_newBi08`, `M9Be` | 14 insert + both Bitters |
 
-**Status: ✅ done, not committed.**
+**Status: ✅ done, committed `f1cf3d7`.**

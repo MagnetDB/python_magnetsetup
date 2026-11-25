@@ -1,6 +1,6 @@
 # Plan: fix the 9 broken json templates
 
-**Status (2026-11-25): ✅ done, not committed** (revision included). Open questions take their
+**Status (2026-11-25): ✅ done, committed `e78a6c3`** (revision included). Open questions take their
 defaults: `Stat_Temperature` stays removed, edits on `msite_to_assembly`,
 python_magnetdb's copy not checked, E1 / E6 not included.
 
