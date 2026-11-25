@@ -539,8 +539,8 @@ def setup(
         # why do I need that???
         try:
             f = findfile(confdata["name"] + ".yaml", search_paths(MyEnv, "geom"))
-            print(f.name)
-            cad = getObject(f.name)
+            print(f)
+            cad = getObject(f)
             cad_basename = cad.name
 
         except FileNotFoundError as e:
