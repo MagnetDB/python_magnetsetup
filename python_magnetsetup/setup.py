@@ -167,8 +167,9 @@ def magnet_setup(
         case Bitters():
             print(f"Load a Bitters: mname={mname}")
             # if isinstance(cad, Bitter):
+            acc = ({}, {}, {}, {})
             for i, obj in enumerate(confdata["Bitter"]):
-                (tdict, tmat, tmodels, tpost) = Bitter_setup(
+                part = Bitter_setup(
                     MyEnv,
                     mname,
                     obj,
@@ -178,14 +179,14 @@ def magnet_setup(
                     current,
                     debug,
                 )
-                (mdict, mmat, mmodels, mpost) = _setup(
-                    mname, "Bitter", cad.name, tdict, tmat, tmodels, tpost, debug
-                )
+                _merge_part(part, acc, debug, f"magnet_setup Bitter {mname}/{obj['geom']}")
+            (mdict, mmat, mmodels, mpost) = _setup(mname, "Bitter", cad.name, *acc, debug)
         case Supras():
             print(f"Load a Supras: mname={mname}")
             # if isinstance(cad, Supra):
+            acc = ({}, {}, {}, {})
             for i, obj in enumerate(confdata["Supra"]):
-                (tdict, tmat, tmodels, tpost) = Supra_setup(
+                part = Supra_setup(
                     MyEnv,
                     mname,
                     obj,
@@ -195,14 +196,24 @@ def magnet_setup(
                     current,
                     debug,
                 )
-                (mdict, mmat, mmodels, mpost) = _setup(
-                    mname, "Supra", cad.name, tdict, tmat, tmodels, tpost, debug
-                )
+                _merge_part(part, acc, debug, f"magnet_setup Supra {mname}/{obj['geom']}")
+            (mdict, mmat, mmodels, mpost) = _setup(mname, "Supra", cad.name, *acc, debug)
         case _:
             raise Exception(f"magnet_setup: unexpected cad type {type(cad)}")
 
     logger.debug(f"magnet_setup: mdict={mdict}")
     return (mdict, mmat, mmodels, mpost)
+
+
+def _merge_part(part: tuple, acc: tuple, debug: bool, name: str) -> None:
+    """Merge one part's (dict, mat, models, post) into the accumulator *acc*, in place."""
+    (tdict, tmat, tmodels, tpost) = part
+    (adict, amat, amodels, apost) = acc
+    NMerge(tdict, adict, debug, name=f"{name} mdict")
+    NMerge(tmat, amat, debug, name=f"{name} mmat")
+    for physic in tmodels:
+        NMerge(tmodels[physic], amodels.setdefault(physic, {}), debug, name=f"{name} mmodels")
+    NMerge(tpost, apost, debug, name=f"{name} mpost")
 
 
 def _setup(
