@@ -1236,6 +1236,8 @@ def create_json(
                 "Zinf": plotB_data["Zinf"],
                 "NR": 100,
                 "NZ": 100,
+                # Or/Oz B profiles on the axes: optional, see setup()
+                "profiles": plotB_data.get("profiles", False),
             },
             debug,
         )
