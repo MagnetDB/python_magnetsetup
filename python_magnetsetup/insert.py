@@ -1,4 +1,5 @@
 import copy
+import json
 
 from .file_utils import MyOpen, findfile, search_paths
 
@@ -556,6 +557,13 @@ def Insert_setup(
 
     if "Z" in method_data[4]:
         mpost["Flux"] = fluxZ_data
+
+    # Channel faces are internal faces when the mesh has Air (magnetic models), and
+    # Feel++ evaluates internal faces on one side only (internalfaces_evaluation
+    # "one_side"): restrict the Flux statistics to the solid side.
+    solid_markers = json.dumps(part_thermic)
+    for flux in mpost["Flux"]:
+        flux["solid_markers"] = solid_markers
 
     if "mag" in method_data[3] or "mqs" in method_data[3]:
         mpost["B"] = plotB_data
