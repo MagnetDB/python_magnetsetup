@@ -54,8 +54,13 @@ def HMagnet(
 
     pmg.verify_class_registration()
 
+    if len(struct.helices) != len(data["Helix"]):
+        raise ValueError(
+            f"{struct.name}: {len(struct.helices)} helices in the geometry, "
+            f"{len(data['Helix'])} in the configuration"
+        )
     index = 0
-    for helix, helix_data in zip(struct.helices, data["Helix"], strict=False):
+    for helix, helix_data in zip(struct.helices, data["Helix"], strict=True):
         material = helix_data["material"]
         nturns = len(helix.modelaxi.turns)
         logger.debug(f"nturns: {nturns}")
@@ -71,8 +76,7 @@ def HMagnet(
             Tube.set_nturn(n)
 
         Tubes.append(Tube)
-        fillingfactor = 1
-        tmp = BMagnet(helix, material, fillingfactor, debug)
+        tmp = BMagnet(helix, material, debug)
         for item in tmp:
             Helices.append(item)
         index += Tube.get_n_elem()
@@ -84,20 +88,20 @@ def HMagnet(
 def BMagnet(
     struct: Any,
     material: dict,
-    fillingfactor: float = 1,
     debug: bool = False,
 ) -> Any:
     """
     Build a MagnetTools Bitter-magnet representation of a coil stack.
 
     Each axial turn group in *struct* is converted to a
-    :class:`mt.BitterMagnet` element.
+    :class:`mt.BitterMagnet` element, with the magnettools conventions:
+    ``Filling_Factor = 1/n`` (n turns in the section) and the current
+    density for 1 A, ``j = n / (r1 ln(r2/r1) dz)`` [A/m2], lengths in m.
 
     :param struct: CAD geometry object for the Bitter coil
-        (e.g. a ``python_magnetgeo.Bitter`` instance).
+        (e.g. a ``python_magnetgeo.Bitter`` instance), dimensions in mm.
     :param material: Physical properties dict; must contain
         ``'ElectricalConductivity'`` (S/m).
-    :param fillingfactor: Ratio of conductor volume to total volume.
     :param debug: Enable debug output.
     :return: ``mt.VectorOfBitters`` containing one element per turn group.
     """
@@ -105,7 +109,6 @@ def BMagnet(
     BMagnets = mt.VectorOfBitters()
 
     rho = 1 / material["ElectricalConductivity"]
-    # f = fillingfactor # 1/struct.get_Nturns() # struct.getFillingFactor()
 
     r1 = struct.r[0] * 1.0e-3
     r2 = struct.r[1] * 1.0e-3
@@ -113,8 +116,8 @@ def BMagnet(
 
     for n, pitch in zip(struct.modelaxi.turns, struct.modelaxi.pitch, strict=False):
         dz = n * pitch * 1.0e-3
-        f = 1 / float(n)  # struct.getFillingFactor()
-        j = n / (r1 * math.log(r2 / r1) * dz) if f != 1 else 1 / (r1 * math.log(r2 / r1) * dz)
+        f = 1 / float(n)
+        j = n / (r1 * math.log(r2 / r1) * dz)
         z_offset = z + dz / 2.0
         BMagnets.append(mt.BitterMagnet(r2, r1, dz, j, z_offset, f, rho))
 
@@ -124,35 +127,44 @@ def BMagnet(
     return BMagnets
 
 
-def UMagnet(struct: Any, debug: bool = False) -> Any:
+def _struct_nturns(struct: Any) -> int:
+    """Number of turns of an HTS insert: two pancakes of n tapes per double pancake."""
+    return sum(2 * dp.pancake.n for dp in struct.dblpancakes)
+
+
+def UMagnet(supra: Any, nturns: int | None = None, debug: bool = False) -> Any:
     """
     Build a single MagnetTools uniform-magnet representation of a supra coil.
 
-    The entire coil is collapsed into one :class:`mt.UnifMagnet` element
-    with an averaged current density.
+    The entire coil is collapsed into one :class:`mt.UnifMagnet` element,
+    with the magnettools conventions: lengths in m,
+    ``Filling_Factor = 1/N`` and the current density for 1 A, ``j = N / S``
+    [A/m2], S being the cross section of the winding.
 
-    :param struct: CAD geometry object for the superconducting coil
-        (e.g. a ``python_magnetgeo.Supra`` instance).
+    :param supra: ``python_magnetgeo.Supra`` instance, dimensions in mm.
+    :param nturns: Number of turns N; default ``supra.get_Nturns()``
+        (pass it for a Supra with an HTS struct, where python_magnetgeo
+        returns -1).
     :param debug: Enable debug output.
     :return: A single :class:`mt.UnifMagnet` instance.
     """
+    n = supra.get_Nturns() if nturns is None else nturns
+    if n <= 0:
+        raise ValueError(f"Supra {supra.name}: invalid number of turns {n}")
 
-    rho = 0
-    f = struct.getFillingFactor()
-    nturns = 0
-    for dp in struct.dblepancakes:
-        nturns += 2 * dp.pancake.n
-        j = nturns / struct.getArea() * 1.0e-6
+    r_int, r_ext = supra.r[0] * 1.0e-3, supra.r[1] * 1.0e-3
+    z_inf, z_sup = supra.z[0] * 1.0e-3, supra.z[1] * 1.0e-3
+    height = z_sup - z_inf
+    j = n / ((r_ext - r_int) * height)
 
-    logger.debug(f"UMagnets: {struct.name}, {1}")
-    return mt.UnifMagnet(
-        struct.r1 * 1.0e-3, struct.r0 * 1.0e-3, struct.h * 1.0e-3, j, struct.z0, f, rho
-    )
+    logger.debug(f"UMagnet: {supra.name}, N={n}")
+    return mt.UnifMagnet(r_ext, r_int, height, j, (z_inf + z_sup) / 2.0, 1.0 / n, 0.0)
 
 
 def UMagnets(
     struct: Any,
-    detail: str = "dblepancake",
+    detail: Any,
+    z_offset: float = 0.0,
     debug: bool = False,
 ) -> Any:
     """
@@ -160,66 +172,63 @@ def UMagnets(
 
     The granularity of the decomposition is controlled by *detail*:
 
-    * ``'dblepancake'`` — one :class:`mt.UnifMagnet` per double pancake.
-    * ``'pancake'``     — one :class:`mt.UnifMagnet` per pancake.
-    * ``'tape'``        — one :class:`mt.UnifMagnet` per tape.
+    * ``DetailLevel.DBLPANCAKE`` — one :class:`mt.UnifMagnet` per double pancake.
+    * ``DetailLevel.PANCAKE``    — one :class:`mt.UnifMagnet` per pancake.
+    * ``DetailLevel.TAPE``       — one :class:`mt.UnifMagnet` per tape.
 
-    :param struct: CAD geometry object for the HTS insert
-        (e.g. a ``python_magnetgeo.SupraStructure.HTSInsert`` instance).
-    :param detail: Decomposition level (``'dblepancake'``, ``'pancake'``,
-        or ``'tape'``).
+    Every element follows the magnettools conventions: lengths in m,
+    ``Filling_Factor = 1/turns in the element`` and the current density for
+    1 A, ``j = turns / S`` [A/m2]. Double pancakes and pancakes use the
+    radii of their own pancake.
+
+    :param struct: ``python_magnetgeo.SupraStructure.HTSInsert`` instance,
+        dimensions in mm.
+    :param detail: ``python_magnetgeo.enums.DetailLevel`` (or its value).
+    :param z_offset: Axial position of the insert centre [mm], added to every
+        element (``HTSInsert.fromcfg`` centres the insert on z = 0).
     :param debug: Enable debug output.
     :return: ``mt.VectorOfUnifs`` containing one element per sub-unit.
+    :raises ValueError: For ``DetailLevel.NONE`` (use :func:`UMagnet`) or an
+        unknown level.
     """
+    from python_magnetgeo.enums import DetailLevel
 
-    rho = 0
-    UMagnets = mt.VectorOfUnifs()
+    detail = DetailLevel(detail)
+    if detail not in (DetailLevel.DBLPANCAKE, DetailLevel.PANCAKE, DetailLevel.TAPE):
+        raise ValueError(f"UMagnets: unsupported detail level {detail} (use UMagnet for NONE)")
 
-    for dp in struct.dblepancakes:
-        h = dp.getH()
-        zm = dp.getZ0()
-        zi = zm - h / 2.0
-        if detail == "dblepancake":
-            f = dp.getFillingFactor()
-            S = dp.getArea()
-            j = 2 * dp.pancake.n / S
-            UMagnets.append(mt.UnifMagnet(struct.r1, struct.r0, h, j, zm, f, rho))
+    rho = 0.0
+    umagnets = mt.VectorOfUnifs()
 
-        elif detail == "pancake":
-            h_p = dp.pancake.getH()
-            f = dp.pancake.getFillingFactor()
-            S = dp.pancake.getArea()
-            j = dp.pancake.n / S
-            UMagnets.append(
-                mt.UnifMagnet(struct.r1, struct.r0, h_p, j, zi + h_p / 2.0, f, rho)
-            )
-            zi = (zm + h / 2.0) - h_p
-            UMagnets.append(
-                mt.UnifMagnet(struct.r1, struct.r0, h_p, j, zi + h_p / 2.0, f, rho)
-            )
+    for dp in struct.dblpancakes:
+        n = dp.pancake.n
+        h = dp.getH() * 1.0e-3
+        zm = (dp.getZ0() + z_offset) * 1.0e-3
+        r_int, r_ext = dp.getR0() * 1.0e-3, dp.getR1() * 1.0e-3
+        h_p = dp.pancake.getH() * 1.0e-3
+        # centres of the two pancakes of the double pancake
+        z_pancakes = (zm - h / 2.0 + h_p / 2.0, zm + h / 2.0 - h_p / 2.0)
 
-        elif detail == "tape":
-            h_p = dp.pancake.getH()
-            f = dp.pancake.tape.getFillingFactor()
-            S = dp.pancake.tape.getArea()
-            j = 1 / S / f
-            ntapes = dp.pancake.n
-            h_t = dp.pancake.tape.h
-            w = dp.pancake.tape.w
-            r = dp.pancake.getR()
-            for k in range(ntapes):
-                ri = r[k]
-                ro = ri + w
-                UMagnets.append(mt.UnifMagnet(ro, ri, h_t, j, zi + h_t / 2.0, f, rho))
+        if detail == DetailLevel.DBLPANCAKE:
+            j = 2 * n / ((r_ext - r_int) * h)
+            umagnets.append(mt.UnifMagnet(r_ext, r_int, h, j, zm, 1.0 / (2 * n), rho))
 
-            zi = (zm + h / 2.0) - h_p
-            for k in range(ntapes):
-                ri = r[k]
-                ro = ri + w
-                UMagnets.append(mt.UnifMagnet(ro, ri, h_t, j, zi + h_t / 2.0, f, rho))
+        elif detail == DetailLevel.PANCAKE:
+            j = n / ((r_ext - r_int) * h_p)
+            for zc in z_pancakes:
+                umagnets.append(mt.UnifMagnet(r_ext, r_int, h_p, j, zc, 1.0 / n, rho))
 
-    logger.debug(f"UMagnets: {struct.name}, {len(UMagnets)}")
-    return UMagnets
+        else:  # TAPE: one turn per element
+            w = dp.pancake.tape.w * 1.0e-3
+            h_t = dp.pancake.tape.h * 1.0e-3
+            j = 1.0 / (w * h_t)
+            for zc in z_pancakes:
+                for ri in dp.pancake.getR():
+                    ri = ri * 1.0e-3
+                    umagnets.append(mt.UnifMagnet(ri + w, ri, h_t, j, zc, 1.0, rho))
+
+    logger.debug(f"UMagnets: {struct.name}, {len(umagnets)}")
+    return umagnets
 
 
 def magnet_setup(
@@ -259,7 +268,7 @@ def magnet_setup(
     Tubes = mt.VectorOfTubes()
     Helices = mt.VectorOfBitters()
     OHelices = mt.VectorOfBitters()
-    UMagnets = mt.VectorOfUnifs()
+    umagnets = mt.VectorOfUnifs()  # not UMagnets: would hide the UMagnets() helper
     BMagnets = mt.VectorOfBitters()
     Shims = mt.VectorOfShims()
 
@@ -280,23 +289,38 @@ def magnet_setup(
         for item in tmp[2]:
             OHelices.append(item)
     elif isinstance(cad, Bitters):
-        for smagnet, smagnet_data in zip(cad.magnets, confdata["Bitter"], strict=False):
+        if len(cad.magnets) != len(confdata["Bitter"]):
+            raise ValueError(
+                f"{cad.name}: {len(cad.magnets)} Bitters in the geometry, "
+                f"{len(confdata['Bitter'])} in the configuration"
+            )
+        for smagnet, smagnet_data in zip(cad.magnets, confdata["Bitter"], strict=True):
             material = smagnet_data["material"]
-            fillingfactor = 1 / smagnet.modelaxi.get_Nturns()
-            tmp = BMagnet(smagnet, material, fillingfactor, debug)
+            tmp = BMagnet(smagnet, material, debug)
             for item in tmp:
                 BMagnets.append(item)
     elif isinstance(cad, Supras):
-        # get HTSinsert from cad
+        from python_magnetgeo.enums import DetailLevel
+        from python_magnetgeo.SupraStructure import HTSInsert
+
         for smagnet in cad.magnets:
-            if smagnet.detail is None:
-                tmp = UMagnet(smagnet, debug)
-                UMagnets.append(tmp)
+            # HTSInsert.fromcfg centres the insert on z = 0: keep the Supra's own centre
+            z_centre = (smagnet.z[0] + smagnet.z[1]) / 2.0
+            hts = None
+            if smagnet.struct:
+                path = findfile(smagnet.struct, paths=search_paths(MyEnv, "geom"))
+                hts = HTSInsert.fromcfg(str(path))
+            if smagnet.detail == DetailLevel.NONE:
+                # Supra.get_Nturns() returns -1 for a Supra with a struct
+                nturns = _struct_nturns(hts) if hts is not None else None
+                umagnets.append(UMagnet(smagnet, nturns, debug))
             else:
-                sstruct = smagnet.get_magnet_struct()
-                tmp = UMagnets(sstruct, smagnet.detail, debug)
-            for item in tmp:
-                UMagnets.append(item)
+                if hts is None:
+                    raise ValueError(
+                        f"Supra {smagnet.name}: detail={smagnet.detail} needs an HTS struct"
+                    )
+                for item in UMagnets(hts, smagnet.detail, z_centre, debug):
+                    umagnets.append(item)
     else:
         raise Exception(f"setup: {cad.name} unexpected cad type {str(type(cad))}")
 
@@ -305,12 +329,12 @@ def magnet_setup(
     if len(BMagnets) != 0:
         mt.create_Bstack(BMagnets)
         # print("Bstacks:", len(Bstacks))
-    if len(UMagnets) != 0:
-        mt.create_Ustack(UMagnets)
+    if len(umagnets) != 0:
+        mt.create_Ustack(umagnets)
         # print("UStacks:", len(Ustacks))
     # print("\n")
 
-    return (Tubes, Helices, OHelices, BMagnets, UMagnets, Shims)
+    return (Tubes, Helices, OHelices, BMagnets, umagnets, Shims)
 
 
 def assembly_setup(
@@ -340,7 +364,7 @@ def assembly_setup(
     Tubes = mt.VectorOfTubes()
     Helices = mt.VectorOfBitters()
     OHelices = mt.VectorOfBitters()
-    UMagnets = mt.VectorOfUnifs()
+    umagnets = mt.VectorOfUnifs()  # not UMagnets: would hide the UMagnets() helper
     BMagnets = mt.VectorOfBitters()
     Shims = mt.VectorOfShims()
 
@@ -358,8 +382,11 @@ def assembly_setup(
         logger.info(f"magnet: {magnet['geom']}, debug={debug}")
         tmp = magnet_setup(MyEnv, magnet, debug)
 
-        # pack magnets
+        # pack magnets: a magnet's Tube indices start at 0 in its own Helices,
+        # shift them to the helices already collected
+        offset = len(Helices)
         for item in tmp[0]:
+            item.set_index(item.get_index() + offset)
             Tubes.append(item)
         for item in tmp[1]:
             Helices.append(item)
@@ -368,7 +395,7 @@ def assembly_setup(
         for item in tmp[3]:
             BMagnets.append(item)
         for item in tmp[4]:
-            UMagnets.append(item)
+            umagnets.append(item)
         for item in tmp[5]:
             Shims.append(item)
 
@@ -377,11 +404,11 @@ def assembly_setup(
     if len(BMagnets) != 0:
         Bstacks = mt.create_Bstack(BMagnets)
         logger.info(f"Bstacks: {len(Bstacks)}")
-    if len(UMagnets) != 0:
-        Ustacks = mt.create_Ustack(UMagnets)
+    if len(umagnets) != 0:
+        Ustacks = mt.create_Ustack(umagnets)
         logger.info(f"UStacks: {len(Ustacks)}")
 
-    return (Tubes, Helices, OHelices, BMagnets, UMagnets, Shims)
+    return (Tubes, Helices, OHelices, BMagnets, umagnets, Shims)
 
 
 def setup(
@@ -433,18 +460,19 @@ def setup(
             with open(f"{confdata['name']}.yaml", "x") as out:
                 out.write(f"!<{Assembly.yaml_tag}>\n")
                 yaml.dump(confdata, out)
-        return assembly_setup(MyEnv, confdata, args.debug or args.verbose, session)
+        return assembly_setup(MyEnv, confdata, args.debug or args.verbose)
 
     return 1
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
     """
     CLI entry-point for the ``ana`` command.
 
     Parses command-line arguments, loads the magnet / site configuration, and
     calls :func:`setup` to produce the MagnetTools data structures.
 
+    :param argv: Command-line arguments; default ``sys.argv[1:]``.
     :return: Exit code (``0`` on success).
     """
     # Manage Options
@@ -455,28 +483,25 @@ def main() -> int:
         "--datafile", help="input data file (ex. HL-34-data.json)", default=None
     )
     parser.add_argument("--wd", help="set a working directory", type=str, default="")
-    parser.add_argument(
-        "--magnet", help="Magnet name from magnetdb (ex. HL-34)", default=None
-    )
-    parser.add_argument(
-        "--assembly", help="Assembly name from magnetdb (ex. HL-34)", default=None
-    )
+    # --magnet / --assembly need the magnetdb server (load_object_from_db): hidden
+    # until that path comes back
+    parser.add_argument("--magnet", default=None, help=argparse.SUPPRESS)
+    parser.add_argument("--assembly", default=None, help=argparse.SUPPRESS)
     parser.add_argument(
         "--msite", dest="assembly", default=None, help=argparse.SUPPRESS
     )  # deprecated alias — keep for one release cycle, then remove
 
     parser.add_argument("--debug", help="activate debug", action="store_true")
     parser.add_argument("--verbose", help="activate verbose", action="store_true")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
 
     if args.debug:
-        print(f"Arguments: {str(args._)}")
+        print(f"Arguments: {vars(args)}")
 
-    # make datafile/[magnet|assembly] exclusive one or the other
-    if args.magnet is not None and args.assembly:
-        raise Exception("cannot specify both magnet and assembly")
-    if args.datafile is not None and (args.magnet is not None or args.assembly is not None):
-        raise Exception("cannot specify both datafile and magnet or assembly")
+    if args.magnet is not None or args.assembly is not None:
+        parser.error("--magnet / --assembly need the magnetdb server: use --datafile")
+    if args.datafile is None:
+        parser.error("--datafile is required")
 
     # load appenv
     MyEnv = appenv()
@@ -484,9 +509,8 @@ def main() -> int:
         print(MyEnv.template_path())
 
     # Get Object
-    if args.datafile is not None:
-        confdata = load_object(MyEnv, args.datafile, args.debug)
-        jsonfile = args.datafile.replace("-data.json", "")
+    confdata = load_object(MyEnv, args.datafile, args.debug)
+    jsonfile = args.datafile.replace("-data.json", "")
 
     # if args.magnet != None:
     #     confdata = load_object_from_db(MyEnv, "magnet", args.magnet, args.debug)

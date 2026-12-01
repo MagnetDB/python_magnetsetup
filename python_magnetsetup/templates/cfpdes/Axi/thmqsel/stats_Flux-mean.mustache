@@ -7,6 +7,7 @@
       "type": "integrate",
       "expr": "{{hw}}*(heat_T-({{Tw}}+{{dTw}}/2.))*2*pi*x:x:heat_T:{{hw}}:{{Tw}}:{{dTw}}",
       "markers": "{{prefix}}%1%",
+      {{#solid_markers}}"requires_markers_connection": {{solid_markers}},{{/solid_markers}}
       "index1": "{{index_h}}"
    },
    {{/Stats_Flux}}

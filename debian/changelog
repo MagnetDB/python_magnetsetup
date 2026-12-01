@@ -1,6 +1,12 @@
 python-magnetsetup (0.1.1-1) UNRELEASED; urgency=medium
 
   * rebuild for trixie
+  * ana: Supras now build magnettools UnifMagnets (they raised before):
+    lengths in m, Filling_Factor = 1/N and J = N/S for 1 A, as magnettools
+    reads .d files. Supra L and B from older copies of ana.py (mm units,
+    geometric filling factor) are wrong and must be recomputed.
+  * ana: Tube indices of a second Insert point to its own helices in
+    assembly_setup; setup() no longer fails on assemblies; ana CLI fixed.
 
  -- Christophe Trophime <christophe.trophime@lncmi.cnrs.fr>  Mon, 16 Mar 2026 18:17:41 +0100
 

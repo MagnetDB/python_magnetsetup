@@ -8,6 +8,7 @@
       "type": "integrate",
       "expr": "{{hw}}*(heat_T-({{Tw}}*(z<{{Zmin}}) + ({{dTw}}/({{Zmax}}-{{Zmin}})*(z-{{Zmin}})+Tw)*(z>{{Zmin}})*(z<{{Zmax}}) + ({{Tw}}+{{dTw}})*(z>{{Zmax}}))):z:heat_T:{{hw}}:{{Tw}}:{{dTw}}:{{Zmin}}:{{Zmax}}",
       "markers": "{{prefix}}%1%",
+      {{#solid_markers}}"requires_markers_connection": {{solid_markers}},{{/solid_markers}}
       "index1": "{{index_h}}"
    },
    {{/Stats_Flux}}

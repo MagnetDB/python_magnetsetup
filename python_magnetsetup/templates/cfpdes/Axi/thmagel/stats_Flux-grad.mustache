@@ -7,6 +7,7 @@
       "type": "integrate",
       "expr": "%1_2%*{{hw}}*(heat_T-({{Tw}}*(y<{{Zmin}}) + ({{dTw}}/({{Zmax}}-{{Zmin}})*(y-{{Zmin}})+{{Tw}})*(y>{{Zmin}})*(y<{{Zmax}}) + ({{Tw}}+{{dTw}})*(y>{{Zmax}})))*2*pi*x:x:y:heat_T:{{hw}}:{{Tw}}:{{dTw}}:{{Zmin}}:{{Zmax}}",
       "markers": {{markers}},
+      {{#solid_markers}}"requires_markers_connection": {{solid_markers}},{{/solid_markers}}
       "index1": {{index_h}}
    },
    {{/Stats_Flux}}

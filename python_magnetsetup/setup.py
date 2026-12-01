@@ -478,6 +478,7 @@ def setup(
 
     :param MyEnv: Application environment.
     :param args: CLI arguments namespace (method, time, geom, model, cooling, nonlinear, wd, etc.).
+        Optional ``B_profiles`` (default False) adds the Or/Oz B profiles of plot_B.mustache.
     :param confdata: Configuration data dict for the magnet or site.
     :param jsonfile: Base name for the output JSON simulation file.
     :param currents: Dict mapping magnet names to current values and types.
@@ -615,6 +616,11 @@ def setup(
         method_data,
         args.debug,
     )
+
+    # Or/Oz B profiles (plot_B.mustache) only on request: their points on the
+    # axis r = 0 can fail Feel++ localisation in initPostProcess
+    if "B" in mpost:
+        mpost["B"]["profiles"] = getattr(args, "B_profiles", False)
 
     # create json
     create_json(

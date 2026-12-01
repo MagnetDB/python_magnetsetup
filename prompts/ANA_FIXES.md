@@ -1,5 +1,19 @@
 # Fix `ana.py` (python_magnetsetup → magnettools objects)
 
+**Status (2026-11-30):** implemented on branch `fix/ana` of this repo (the
+magnetdb-duckdb-demo submodule copy); tests in `tests/test_ana.py`. Decisions
+taken: (1) `BMagnet` drops `fillingfactor`; (2) N of a Supra with a struct is
+computed in `ana.py` (`_struct_nturns`); (3) Supra L and B are checked against
+magnettools' own reading of `hifimagnet-projects/Hybride/12022015N.d` (outsert:
+L = 3.0368 H, Bz(0) = 8.509 T at J = 26.9 MA/m², matched to 1e-9), with a
+`debian/changelog` note. Also fixed, not listed below: `UMagnets` iterated
+`struct.dblepancakes` (the attribute is `dblpancakes`); the HTS struct is
+looked up in the geometry paths and the Supra's own z centre is kept
+(`HTSInsert.fromcfg` centres the insert on 0), from `PLAN_supra_detail_levels.md`.
+Still open: `setup()` looks the assembly yaml up with `findfile`, which raises
+instead of returning a false value, so its "write `<name>.yaml`" fallback
+never runs. Line numbers below refer to the pre-fix file.
+
 Plan drafted 2026-11-23. It follows the inductance review in
 `my-magnettools/prompts/inductance-sections.md`. That plan's step 7
 (`magnet_sections` / `assembly_sections`) reuses the builders in `ana.py`, so do
