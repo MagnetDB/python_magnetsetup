@@ -4,7 +4,9 @@ import argparse
 import math
 import os
 import sys
+from typing import Any
 
+import magnettools.magnettools as mt
 import yaml
 
 from .config import appenv, loadconfig
@@ -15,10 +17,6 @@ from .logging_config import get_logger
 from .objects import load_object
 
 logger = get_logger(__name__)
-
-from typing import Any
-
-import magnettools.magnettools as mt
 
 
 def HMagnet(
@@ -57,7 +55,7 @@ def HMagnet(
     pmg.verify_class_registration()
 
     index = 0
-    for helix, helix_data in zip(struct.helices, data["Helix"]):
+    for helix, helix_data in zip(struct.helices, data["Helix"], strict=False):
         material = helix_data["material"]
         nturns = len(helix.modelaxi.turns)
         logger.debug(f"nturns: {nturns}")
@@ -68,7 +66,7 @@ def HMagnet(
         Tube.set_index(index)
         logger.debug(f"index: {index}, {Tube.get_index()}")
         logger.debug(f"helix.modelaxi: {helix.modelaxi}")
-        for n, pitch in zip(helix.modelaxi.turns, helix.modelaxi.pitch):
+        for n, pitch in zip(helix.modelaxi.turns, helix.modelaxi.pitch, strict=False):
             Tube.set_pitch(pitch * 1.0e-3)
             Tube.set_nturn(n)
 
@@ -113,13 +111,10 @@ def BMagnet(
     r2 = struct.r[1] * 1.0e-3
     z = -struct.modelaxi.h * 1.0e-3
 
-    for n, pitch in zip(struct.modelaxi.turns, struct.modelaxi.pitch):
+    for n, pitch in zip(struct.modelaxi.turns, struct.modelaxi.pitch, strict=False):
         dz = n * pitch * 1.0e-3
         f = 1 / float(n)  # struct.getFillingFactor()
-        if f != 1:
-            j = n / (r1 * math.log(r2 / r1) * dz)
-        else:
-            j = 1 / (r1 * math.log(r2 / r1) * dz)
+        j = n / (r1 * math.log(r2 / r1) * dz) if f != 1 else 1 / (r1 * math.log(r2 / r1) * dz)
         z_offset = z + dz / 2.0
         BMagnets.append(mt.BitterMagnet(r2, r1, dz, j, z_offset, f, rho))
 
@@ -145,7 +140,6 @@ def UMagnet(struct: Any, debug: bool = False) -> Any:
     rho = 0
     f = struct.getFillingFactor()
     nturns = 0
-    S = 0
     for dp in struct.dblepancakes:
         nturns += 2 * dp.pancake.n
         j = nturns / struct.getArea() * 1.0e-6
@@ -213,14 +207,14 @@ def UMagnets(
             h_t = dp.pancake.tape.h
             w = dp.pancake.tape.w
             r = dp.pancake.getR()
-            for l in range(ntapes):
-                ri = r[l]
+            for k in range(ntapes):
+                ri = r[k]
                 ro = ri + w
                 UMagnets.append(mt.UnifMagnet(ro, ri, h_t, j, zi + h_t / 2.0, f, rho))
 
             zi = (zm + h / 2.0) - h_p
-            for l in range(ntapes):
-                ri = r[l]
+            for k in range(ntapes):
+                ri = r[k]
                 ro = ri + w
                 UMagnets.append(mt.UnifMagnet(ro, ri, h_t, j, zi + h_t / 2.0, f, rho))
 
@@ -286,7 +280,7 @@ def magnet_setup(
         for item in tmp[2]:
             OHelices.append(item)
     elif isinstance(cad, Bitters):
-        for smagnet, smagnet_data in zip(cad.magnets, confdata["Bitter"]):
+        for smagnet, smagnet_data in zip(cad.magnets, confdata["Bitter"], strict=False):
             material = smagnet_data["material"]
             fillingfactor = 1 / smagnet.modelaxi.get_Nturns()
             tmp = BMagnet(smagnet, material, fillingfactor, debug)
@@ -309,10 +303,10 @@ def magnet_setup(
     # Bstacks = mt.VectorOfStacks()
     # print("Helices:", len(Tubes))
     if len(BMagnets) != 0:
-        Bstacks = mt.create_Bstack(BMagnets)
+        mt.create_Bstack(BMagnets)
         # print("Bstacks:", len(Bstacks))
     if len(UMagnets) != 0:
-        Ustacks = mt.create_Ustack(UMagnets)
+        mt.create_Ustack(UMagnets)
         # print("UStacks:", len(Ustacks))
     # print("\n")
 
@@ -415,17 +409,12 @@ def setup(
         from the underlying setup call.
     """
     logger.info(f"ana/main: {os.getcwd()}")
-    default_pathes = {
-        "geom": MyEnv.yaml_repo,
-        "cad": MyEnv.cad_repo,
-        "mesh": MyEnv.mesh_repo,
-    }
 
     # loadconfig
-    AppCfg = loadconfig()
+    loadconfig()
 
     # Get current dir
-    cwd = os.getcwd()
+    os.getcwd()
     if args.wd:
         os.chdir(args.wd)
 
@@ -459,7 +448,6 @@ def main() -> int:
     :return: Exit code (``0`` on success).
     """
     # Manage Options
-    command_line = None
     parser = argparse.ArgumentParser(
         description="Create template json model files for Feelpp/HiFiMagnet simu"
     )
@@ -485,11 +473,10 @@ def main() -> int:
         print(f"Arguments: {str(args._)}")
 
     # make datafile/[magnet|assembly] exclusive one or the other
-    if args.magnet != None and args.assembly:
+    if args.magnet is not None and args.assembly:
         raise Exception("cannot specify both magnet and assembly")
-    if args.datafile != None:
-        if args.magnet != None or args.assembly != None:
-            raise Exception("cannot specify both datafile and magnet or assembly")
+    if args.datafile is not None and (args.magnet is not None or args.assembly is not None):
+        raise Exception("cannot specify both datafile and magnet or assembly")
 
     # load appenv
     MyEnv = appenv()
@@ -497,7 +484,7 @@ def main() -> int:
         print(MyEnv.template_path())
 
     # Get Object
-    if args.datafile != None:
+    if args.datafile is not None:
         confdata = load_object(MyEnv, args.datafile, args.debug)
         jsonfile = args.datafile.replace("-data.json", "")
 

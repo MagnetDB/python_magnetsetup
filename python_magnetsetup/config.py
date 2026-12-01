@@ -68,10 +68,7 @@ class appenv:
         """
         returns simage_repo
         """
-        if not self.simage_repo:
-            repo = os.path.join("/home/singularity")
-        else:
-            repo = self.simage_repo
+        repo = os.path.join("/home/singularity") if not self.simage_repo else self.simage_repo
 
         logger.debug(f"appenv/simage_path: {repo}")
         return repo
@@ -205,10 +202,9 @@ def supported_models(Appcfg, method: str, geom: str, time: str) -> list:
     """
 
     models = []
-    if Appcfg[method][time]:
-        if geom in Appcfg[method][time]:
-            for key in Appcfg[method][time][geom]:
-                models.append(key)
+    if Appcfg[method][time] and geom in Appcfg[method][time]:
+        for key in Appcfg[method][time][geom]:
+            models.append(key)
     print(f"supported_models[{method}]: {models}", flush=True)
 
     return models

@@ -2,7 +2,7 @@ import enum
 from dataclasses import dataclass, field
 
 
-class JobManagerType(str, enum.Enum):
+class JobManagerType(str, enum.Enum):  # noqa: UP042
     none = "none"
     slurm = "slurm"
     oar = "oar"

@@ -66,3 +66,7 @@ indent-style = "space"
 [build-system]
 requires = ["setuptools>=61.0", "wheel"]
 build-backend = "setuptools.build_meta"
+
+[tool.ruff.lint.per-file-ignores]
+# ParaView script: star import and dynamic names are intentional
+"python_magnetsetup/postprocessing/pv-scalarfield.py" = ["E402", "F403", "F405", "SIM108"]

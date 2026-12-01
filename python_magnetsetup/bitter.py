@@ -409,10 +409,7 @@ def Bitter_setup(
             index = params.index(item)
 
             # print("U=", params[index], mat['sigma'], R1[i], pitch_h[i][j])
-            if method_data[6]:
-                sigma = float(mat["sigma0"])
-            else:
-                sigma = float(mat["sigma"])
+            sigma = float(mat["sigma0"]) if method_data[6] else float(mat["sigma"])
             I_s = I0 * cad.modelaxi.turns[j]
             j1 = I_s / (
                 math.log(cad.r[1] / cad.r[0])

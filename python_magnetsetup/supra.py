@@ -81,7 +81,7 @@ def Supra_setup(
         part_electric = []
         if cad.detail == "dblpancake":
             search_pattern = f"{name}_{cad.name}_dp_\\d"
-            part_eletric = [
+            [
                 name for name in snames if re.search(search_pattern, name)
             ]  # find all dblpancake in
         elif cad.detail == "pancake":
@@ -214,7 +214,7 @@ def Supra_setup(
     print(f"{mname}: Update Js for I0={current}A")
     if method_data[2] == "Axi":
 
-        params = params_data["Parameters"]
+        params_data["Parameters"]
         # Js= I0*Nturns/Area where Nturns and Area depend on detail
         # eg. detail=None: Nturns total number of tapes, Area
         #     detail=dblpancake Nturns number of tapes per dblpancake, Area of a dblpancake

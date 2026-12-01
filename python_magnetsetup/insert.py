@@ -42,7 +42,7 @@ def Insert_simfile(
             brepfile = cad.name + "_withAir.brep"
         f = findfile(brepfile, paths=search_paths(MyEnv, "cad"))
         files.append(f)
-    except:
+    except Exception:
         pass
 
     for helix in cad.helices:
@@ -140,7 +140,7 @@ def Insert_setup(
     (NHelices, NRings, NChannels, Nsections, R1, R2, Dh, Sh, Zh) = gdata
 
     Zmax = 0
-    for i, z in enumerate(Zh):
+    for _i, z in enumerate(Zh):
         Zmax = max(Zmax, max(z))
 
     print(
@@ -169,7 +169,7 @@ def Insert_setup(
             part_insulators.append(f"Insulator_{prefix}H{i+1}")
             for j in range(1, Nsections[i] + 1):
                 part_helix.append(f"{prefix}H{i+1}_Cu{j}")
-            for j in range(Nsections[i]):
+            for _j in range(Nsections[i]):
                 index_Helices.append([f"0:{Nsections[i]+2}"])
                 index_Helices_e.append([f"1:{Nsections[i]+1}"])
             part_mat_conductors.append(part_helix)
@@ -603,10 +603,7 @@ def Insert_setup(
                 index = params.index(item)
                 # print(f"mat[{marker}]: {mat}")
                 # print("U=", params[index], mat['sigma'], R1[i], pitch_h[j])
-                if method_data[6]:
-                    sigma = float(mat["sigma0"])
-                else:
-                    sigma = float(mat["sigma"])
+                sigma = float(mat["sigma0"]) if method_data[6] else float(mat["sigma"])
                 I_s = I0 * turns_h[i][j]
                 j1 = I_s / (
                     math.log(R2[i] / R1[i])

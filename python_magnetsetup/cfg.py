@@ -6,7 +6,7 @@ logger = get_logger(__name__)
 def entry_cfg(template: str, rdata: dict, debug: bool = False) -> str:
     import chevron
 
-    logger.debug("entry/loading %s" % str(template))
+    logger.debug(f"entry/loading {str(template)}")
     logger.debug("entry/rdata:", rdata)
     with open(template) as f:
         jsonfile = chevron.render(f, rdata)

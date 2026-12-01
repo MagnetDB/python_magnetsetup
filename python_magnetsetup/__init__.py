@@ -41,7 +41,7 @@ def check_magnetgeo_compatibility():
     except ImportError:
         # packaging not available, do basic string check
         if not hasattr(python_magnetgeo, "__version__"):
-            raise RuntimeError("python_magnetgeo version cannot be determined")
+            raise RuntimeError("python_magnetgeo version cannot be determined") from None
 
 
 # Call on import

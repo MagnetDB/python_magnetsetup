@@ -10,9 +10,9 @@ def load_object(appenv: appenv, datafile: str, debug: bool = False):
     """
 
     if appenv.yaml_repo:
-        print("Look for %s in %s" % (datafile, appenv.yaml_repo))
+        print(f"Look for {datafile} in {appenv.yaml_repo}")
     else:
-        print("Look for %s in workingdir %s" % (datafile, os.getcwd()))
+        print(f"Look for {datafile} in workingdir {os.getcwd()}")
 
     with open(datafile) as cfgdata:
             confdata = json.load(cfgdata)

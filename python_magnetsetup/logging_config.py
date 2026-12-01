@@ -23,7 +23,7 @@ def setup_logging(
 ):
     """
     Set up logging for the application.
-    
+
     Parameters
     ----------
     level : int or str, optional
@@ -44,7 +44,7 @@ def setup_logging(
         Maximum size in bytes before rotating log file. Default is 10MB.
     backup_count : int, optional
         Number of backup files to keep. Default is 5.
-    
+
     Returns
     -------
     logging.Logger
@@ -111,12 +111,12 @@ def setup_logging(
 def get_logger(name):
     """
     Get a logger instance for a specific module.
-    
+
     Parameters
     ----------
     name : str
         Name of the logger (typically __name__ of the module).
-    
+
     Returns
     -------
     logging.Logger

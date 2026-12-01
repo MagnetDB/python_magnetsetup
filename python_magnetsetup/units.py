@@ -90,7 +90,7 @@ def convert_data(
     """
 
     data = None
-    if isinstance(quantity, float) or isinstance(quantity, int):
+    if isinstance(quantity, (float, int)):
         data = Quantity(quantity, units[qtype][0]).to(units[qtype][1]).magnitude
         logger.debug(f"{qtype} {quantity} data= {data}")
     elif isinstance(quantity, list):
@@ -139,18 +139,18 @@ def main():
         print(MyEnv.template_path())
 
     # loadconfig
-    AppCfg = loadconfig()
+    loadconfig()
 
     # Get current dir
-    cwd = os.getcwd()
+    os.getcwd()
     if args.wd:
         os.chdir(args.wd)
 
     # load jsondata (aka geometry+materials)
     # Get Object
-    if args.datafile != None:
+    if args.datafile is not None:
         confdata = load_object(MyEnv, args.datafile, args.debug)
-        jsonfile = args.datafile.replace(".json", "")
+        args.datafile.replace(".json", "")
 
     # if args.magnet != None:
     #     confdata = load_object_from_db(MyEnv, "magnet", args.magnet, args.debug)
@@ -205,7 +205,7 @@ def main():
             # mm -> distance_unit
             for data in [R1, R2, Z1, Z2, Zmin, Zmax, Dh]:
                 _convert = convert_data(units, data, "Length")
-            Sh_convert = convert_data(units, Sh, "Area")
+            convert_data(units, Sh, "Area")
 
             # Ssections_convert = convert_data(units, distance_unit, Ssections, "Area")
 

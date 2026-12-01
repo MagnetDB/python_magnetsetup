@@ -99,7 +99,7 @@ def create_params_csvfiles_bitter(
     for i in range(NCoolingSlits + 2):
         bcname = f"{name}_Slit{i}"
         Tw = [290.671] * len(Zh)
-        data = pd.DataFrame(list(zip(Zh, Tw)), columns=["Z", "Tw"])
+        data = pd.DataFrame(list(zip(Zh, Tw, strict=False)), columns=["Z", "Tw"])
         res[f"Tw_{bcname}"] = data
 
     return res
@@ -141,7 +141,7 @@ def create_params_csvfiles_insert(
     for i in range(NChannels):
         bcname = f"{prefix}Channel{i}"
         Tw = [290.671] * len(Zh[i])
-        data = pd.DataFrame(list(zip(Zh[i], Tw)), columns=["Z", "Tw"])
+        data = pd.DataFrame(list(zip(Zh[i], Tw, strict=False)), columns=["Z", "Tw"])
         res[f"Tw_{bcname}"] = data
 
     return res
@@ -322,7 +322,7 @@ def create_params_insert(
 
     Zmin = []
     Zmax = []
-    for i, z in enumerate(Zh):
+    for i, _z in enumerate(Zh):
         Zmin.append(min(Zh[i]))
         Zmax.append(max(Zh[i]))
 
@@ -469,7 +469,7 @@ def create_materials_supra(
     materials_dict = {}
     logger.debug("create_material_supra: %s", confdata)
 
-    fconductor = templates["conductor"]
+    templates["conductor"]
 
     # TODO: length data are written in mm should be in SI instead
     unit_Length = method_data[5]  # "meter"
@@ -744,7 +744,7 @@ def create_models_supra(
     models_dict = {}
     logger.debug("create_models_supra: %s", confdata)
 
-    fconductor = templates[equation + "-conductor"]
+    templates[equation + "-conductor"]
 
     # TODO: length data are written in mm should be in SI instead
     unit_Length = method_data[5]  # "meter"
@@ -784,7 +784,7 @@ def create_models_bitter(
 
     # TODO: length data are written in mm should be in SI instead
     unit_Length = method_data[5]  # "meter"
-    units = load_units(unit_Length)
+    load_units(unit_Length)
 
     (
         name,
@@ -898,15 +898,9 @@ def create_bcs_supra(
     debug: bool = False,
 ) -> dict:
     print("create_bcs_supra from templates")
-    electric_bcs_dir = {"boundary_Electric_Dir": []}  # name, value, vol
-    electric_bcs_neu = {"boundary_Electric_Neu": []}  # name, value
-    thermic_bcs_rob = {"boundary_Therm_Robin": []}  # name, expr1, expr2
-    thermic_bcs_neu = {"boundary_Therm_Neu": []}  # name, value
-    meca_bcs_dir = {"boundary_Meca_Dir": []}  # name, value
-    maxwell_bcs_dir = {"boundary_Maxwell_Dir": []}  # name, value
 
     if "th" in method_data[3]:
-        fcooling = templates["cooling"]
+        templates["cooling"]
 
     return {}
 
@@ -950,9 +944,8 @@ def create_bcs_bitter(
                 bcname = f"{name}_Slit{i}"
 
             markers = f'["{name}_Slit{i}"]'
-            if method_data[2] == "Axi":
-                if i != 0 and i != NCoolingSlits + 1:
-                    markers = f'["{name}_Slit{i}"]'
+            if method_data[2] == "Axi" and i != 0 and i != NCoolingSlits + 1:
+                markers = f'["{name}_Slit{i}"]'
 
             # change template
             # add: %1_1%: s, %1_2%: nslit, %1_3%: slit.r, %1_4%: rslit
@@ -1178,7 +1171,7 @@ def create_json(
             "name": field,  # _data['name'],
             "template": _data["template"],
             "physic": _data["physic"],
-            "data": {_name: mpost[field] if field in mpost else {}},
+            "data": {_name: mpost.get(field, {})},
         }
 
     logger.debug("method_data[3]: %s", method_data[3])
@@ -1279,7 +1272,7 @@ def entry(template: str, rdata: list, debug: bool = False) -> str:
     except json.decoder.JSONDecodeError:
         # ??how to have more info on the pb??
         # save corrected to tmp file and run jsonlint-php tmp??
-        raise Exception(f"entry: json.decoder.JSONDecodeError in {corrected}")
+        raise Exception(f"entry: json.decoder.JSONDecodeError in {corrected}") from None
 
     logger.debug("entry/data (json):\n%s", mdata)
 

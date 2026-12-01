@@ -44,7 +44,7 @@ class MyOpen:
 
     def __init__(self, f, mode, paths):
         if isinstance(f, str):
-            self.file = open(findfile(f, paths), mode)
+            self.file = open(findfile(f, paths), mode)  # noqa: SIM115
         else:
             self.file = f
 

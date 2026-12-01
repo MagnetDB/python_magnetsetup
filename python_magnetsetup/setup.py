@@ -298,7 +298,7 @@ def _setup(
                 )
 
             _list = [item["magnet_parts"] for item in mdict[key]]
-            _lists = list(set(list(itertools.chain(*_list))))
+            _lists = list(set(itertools.chain(*_list)))
             if key == "init_temp":
                 mdict[key] = [
                     {
@@ -350,7 +350,7 @@ def assembly_simfile(
             brepfile = confdata["name"] + "_withAir.brep"
         f = findfile(brepfile, paths=search_paths(MyEnv, "cad"))
         files.append(f)
-    except:
+    except Exception:
         for i, magnet in enumerate(confdata["magnets"]):
             mconfdata = load_object(MyEnv, magnet + "-data.json")
             mcad = cad.magnets[i]
@@ -674,10 +674,10 @@ def commissioning_setup(
     print(f"commissioning_setup: args={args} (type={args}), currents={currents}")
 
     # loadconfig
-    AppCfg = loadconfig()
+    loadconfig()
 
     # Get current dir
-    cwd = os.getcwd()
+    os.getcwd()
     if args.wd:
         os.chdir(args.wd)
     print(f"commissioning_setup/main: {os.getcwd()}")

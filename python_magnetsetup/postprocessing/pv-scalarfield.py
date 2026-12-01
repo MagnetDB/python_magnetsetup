@@ -1,5 +1,5 @@
 # trace generated using paraview version 5.9.0
-""" 
+"""
 Console script for paraview.
 
 pvpython pv-temperature.py --cfgfile cfgfile --jsonfile jsonfile --expr heat.example --exprlegend 'T [K]'
