@@ -38,6 +38,8 @@ def _cad(cls, n_parts):
 
 
 CASES = [(Bitters, "Bitter", "Bitter_setup"), (Supras, "Supra", "Supra_setup")]
+# per-channel cooling: no Bitters-wide cooling channel (see test_bitters_mean_cooling.py)
+METHOD = ["cfpdes", "static", "Axi", "thmag_hcurl", "meanH", "meter", "nonlinear"]
 
 
 @pytest.fixture
@@ -46,7 +48,7 @@ def run(monkeypatch):
         monkeypatch.setattr(msetup, setup_name, _fake_part_setup)
         parts = [f"P{i}" for i in range(1, n_parts + 1)]
         confdata = {key: [{"geom": part} for part in parts]}
-        result = msetup.magnet_setup(None, "M", confdata, _cad(cls, n_parts), [], {}, 1000.0)
+        result = msetup.magnet_setup(None, "M", confdata, _cad(cls, n_parts), METHOD, {}, 1000.0)
         return parts, result
 
     return _run

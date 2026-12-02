@@ -46,7 +46,7 @@ from .cfg import create_cfg
 from .config import appenv, loadconfig, loadtemplates
 from .file_utils import MyOpen, findfile, search_paths
 from .insert import Insert_setup, Insert_simfile
-from .jsonmodel import create_json
+from .jsonmodel import create_json, create_params_bitters_cooling
 
 # logging
 from .logging_config import get_logger
@@ -180,6 +180,16 @@ def magnet_setup(
                     debug,
                 )
                 _merge_part(part, acc, debug, f"magnet_setup Bitter {mname}/{obj['geom']}")
+            if "H" not in method_data[4]:
+                # mean, grad: one cooling channel for all the Bitter of the magnet
+                NMerge(
+                    create_params_bitters_cooling(
+                        mname, cad.magnets, method_data, MyEnv.yaml_repo
+                    ),
+                    acc[0],
+                    debug,
+                    name=f"magnet_setup Bitters {mname} cooling",
+                )
             (mdict, mmat, mmodels, mpost) = _setup(mname, "Bitter", cad.name, *acc, debug)
         case Supras():
             print(f"Load a Supras: mname={mname}")

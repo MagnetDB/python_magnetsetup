@@ -204,21 +204,9 @@ def create_params_bitter(
         Sh = convert_data(units, Sh, "Area")
         Zh = convert_data(units, Zh, "Length")
 
-    # depending on method_data[4] (aka args.cooling)
-    if "H" not in method_data[4]:
-        params_data["Parameters"].append(
-            {"name": f"hw_{name}", "value": convert_data(units, 58222.1, "h")}
-        )
-        params_data["Parameters"].append({"name": f"Tw_{name}", "value": 290.671})
-        params_data["Parameters"].append({"name": f"dTw_{name}", "value": 12.74})
-        params_data["Parameters"].append(
-            {"name": f"Dh_{name}", "value": sum(Dh) / len(Dh)}
-        )
-        params_data["Parameters"].append({"name": f"Sh_{name}", "value": sum(Sh)})
-        params_data["Parameters"].append({"name": f"Zmin_{name}", "value": Zmin})
-        params_data["Parameters"].append({"name": f"Zmax_{name}", "value": Zmax})
-
-    else:
+    # depending on method_data[4] (aka args.cooling): without "H", one cooling
+    # channel for the whole Bitters magnet (create_params_bitters_cooling)
+    if "H" in method_data[4]:
         for i in range(NCoolingSlits + 2):
             bcname = f"{name}_Slit{i}"
             params_data["Parameters"].append(
@@ -282,6 +270,84 @@ def create_params_bitter(
     logger.debug("create_params_bitter: %s", params_data)
 
     return params_data
+
+
+def bitters_cooling_name(mname: str) -> str:
+    """Name of the single cooling channel of a Bitters magnet (mean, grad).
+
+    Parameters
+    ----------
+    mname : str
+        Magnet name; empty for a single-magnet setup.
+
+    Returns
+    -------
+    str
+        ``"<mname>_Channel"``, or ``"Channel"`` without magnet name, as for an
+        Insert.
+    """
+    return f"{mname}_Channel" if mname else "Channel"
+
+
+def create_params_bitters_cooling(
+    mname: str, bitters: list, method_data: list[str], workingDir: str = "."
+) -> dict:
+    """Return the cooling parameters shared by every Bitter of a Bitters magnet.
+
+    Without "H" in the cooling scenario (mean, grad), a Bitters magnet has a
+    single cooling channel: one ``hw``, ``Tw`` and ``dTw``, computed by the
+    workflow from the total flow and used by the cooling slits of all its
+    Bitter. ``Dh`` is the mean hydraulic diameter of all the channels (cooling
+    slits and bore clearances) of all the Bitter, ``Sh`` their total cross
+    section, ``Zmin``/``Zmax`` the axial extent of the stack.
+
+    Parameters
+    ----------
+    mname : str
+        Magnet name; empty for a single-magnet setup.
+    bitters : list
+        ``python_magnetgeo.Bitter.Bitter`` objects of the Bitters magnet.
+    method_data : list of str
+        Solve method description; ``method_data[5]`` is the length unit.
+    workingDir : str, optional
+        Passed to ``Bitter.get_params``.
+
+    Returns
+    -------
+    dict
+        ``{"Parameters": [...]}``: ``hw``, ``Tw`` [K], ``dTw`` [K], ``Dh``,
+        ``Sh``, ``Zmin`` and ``Zmax`` of the channel named by
+        :func:`bitters_cooling_name`.
+    """
+    unit_Length = method_data[5]
+    units = load_units(unit_Length)
+
+    Dh, Sh, Zh = [], [], []
+    for bitter in bitters:
+        (_, dh, sh, zh, _) = bitter.get_params(workingDir)
+        Dh += dh
+        Sh += sh
+        Zh += zh
+    Zmin = min(Zh)
+    Zmax = max(Zh)
+    if unit_Length == "meter":
+        Zmin = convert_data(units, Zmin, "Length")
+        Zmax = convert_data(units, Zmax, "Length")
+        Dh = convert_data(units, Dh, "Length")
+        Sh = convert_data(units, Sh, "Area")
+
+    name = bitters_cooling_name(mname)
+    return {
+        "Parameters": [
+            {"name": f"hw_{name}", "value": convert_data(units, 58222.1, "h")},
+            {"name": f"Tw_{name}", "value": 290.671},
+            {"name": f"dTw_{name}", "value": 12.74},
+            {"name": f"Dh_{name}", "value": sum(Dh) / len(Dh)},
+            {"name": f"Sh_{name}", "value": sum(Sh)},
+            {"name": f"Zmin_{name}", "value": Zmin},
+            {"name": f"Zmax_{name}", "value": Zmax},
+        ]
+    }
 
 
 def create_params_insert(
@@ -914,7 +980,14 @@ def create_bcs_bitter(
     templates: dict,
     method_data: list[str],
     debug: bool = False,
+    cooling_name: str = "Channel",
 ) -> dict:
+    """Return the boundary conditions of a Bitter.
+
+    Without "H" in the cooling scenario, the Robin conditions of every cooling
+    slit use the single channel of the Bitters magnet, *cooling_name* (see
+    :func:`bitters_cooling_name`); with "H", each slit uses its own.
+    """
     (
         name,
         snames,
@@ -939,7 +1012,7 @@ def create_bcs_bitter(
     if "th" in method_data[3]:
         fcooling = templates["cooling"]
         for i in range(NCoolingSlits + 2):
-            bcname = name
+            bcname = cooling_name
             if "H" in method_data[4]:
                 bcname = f"{name}_Slit{i}"
 

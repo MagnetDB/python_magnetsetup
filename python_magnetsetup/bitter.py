@@ -6,6 +6,7 @@ from .file_utils import MyOpen, search_paths
 # Use lazy loading pattern for python_magnetgeo
 # from python_magnetgeo.Bitter import Bitter
 from .jsonmodel import (
+    bitters_cooling_name,
     create_bcs_bitter,
     create_materials_bitter,
     create_models_bitter,
@@ -145,6 +146,7 @@ def Bitter_setup(
         templates,
         method_data,
         debug,
+        bitters_cooling_name(mname),
     )  # merge all bcs dict
     # print(f'bcs_data({mname}): {bcs_data}')
 
@@ -313,9 +315,10 @@ def Bitter_setup(
         fluxZ_data.append(data)
 
     # TODO change for slit0 and latest slit
-    bcname = name
-    bcname_first = name
-    bcname_last = name
+    # without "H": the single cooling channel of the Bitters magnet
+    bcname = bitters_cooling_name(mname)
+    bcname_first = bcname
+    bcname_last = bcname
     if "H" in method_data[4]:
         bcname = f"{name}_Slit%1_1%"
         bcname_first = f"{name}_Slit0"
